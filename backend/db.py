@@ -2,6 +2,7 @@
 
 import json
 import os
+from urllib.parse import unquote, urlsplit
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date, datetime
@@ -33,6 +34,18 @@ load_env()
 
 
 def settings():
+    database_url = os.getenv("DATABASE_URL")
+    if database_url:
+        parsed = urlsplit(database_url)
+        if parsed.scheme not in ("mysql", "mysql+mysqlconnector") or not parsed.hostname:
+            raise ValueError("DATABASE_URL must be a MySQL connection URL")
+        return dict(
+            host=parsed.hostname,
+            port=parsed.port or 3306,
+            user=unquote(parsed.username or ""),
+            password=unquote(parsed.password or ""),
+            database=unquote(parsed.path.lstrip("/")),
+        )
     if not os.environ.get("MYSQL_USER"):
         config = runtime_dir() / "mysql.json"
         if not config.exists():
