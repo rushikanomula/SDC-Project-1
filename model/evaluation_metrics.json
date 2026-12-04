@@ -1,0 +1,53 @@
+{
+  "algorithm": "KMeans",
+  "preprocessing": "RobustScaler",
+  "n_clusters": 2,
+  "customers": 4372,
+  "features": [
+    "Recency",
+    "Frequency",
+    "Monetary",
+    "ReturnQuantity"
+  ],
+  "silhouette_score": 0.999188,
+  "silhouette_evaluation": "all_customers",
+  "cluster_sizes": {
+    "0": 4370,
+    "1": 2
+  },
+  "held_out_folds": [
+    {
+      "silhouette_score": null,
+      "cluster_sizes": {
+        "0": 875
+      }
+    },
+    {
+      "silhouette_score": 0.998208,
+      "cluster_sizes": {
+        "0": 874,
+        "1": 1
+      }
+    },
+    {
+      "silhouette_score": null,
+      "cluster_sizes": {
+        "0": 874
+      }
+    },
+    {
+      "silhouette_score": 0.998141,
+      "cluster_sizes": {
+        "0": 873,
+        "1": 1
+      }
+    },
+    {
+      "silhouette_score": null,
+      "cluster_sizes": {
+        "0": 874
+      }
+    }
+  ],
+  "scored_held_out_folds": 2
+}

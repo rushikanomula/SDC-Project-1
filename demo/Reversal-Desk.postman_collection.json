@@ -1,0 +1,229 @@
+{
+  "info": {
+    "name": "Reversal Desk hosted model",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "model_url",
+      "value": "https://product-return.onrender.com"
+    },
+    {
+      "key": "app_url",
+      "value": "http://127.0.0.1:8765"
+    }
+  ],
+  "item": [
+    {
+      "name": "Hosted model health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{model_url}}/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test(\"Four features and two clusters\",()=>{const d=pm.response.json();pm.expect(d.clusters).to.eql(2);pm.expect(d.features).to.have.length(4);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Before cancellation C541433",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{model_url}}/predict",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"Recency\": 0,\n  \"Frequency\": 1,\n  \"Monetary\": 77183.6,\n  \"ReturnQuantity\": 0\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test(\"Purchase profile\",()=>pm.expect(pm.response.json().predicted_cluster).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Through cancellation C541433",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{model_url}}/predict",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"Recency\": 0,\n  \"Frequency\": 2,\n  \"Monetary\": 77183.6,\n  \"ReturnQuantity\": 74215\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test(\"Cancellation profile\",()=>pm.expect(pm.response.json().predicted_cluster).to.eql(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Missing returned quantity",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{model_url}}/predict",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"Recency\": 0,\n  \"Frequency\": 2,\n  \"Monetary\": 77183.6\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\",()=>pm.response.to.have.status(422));",
+              "pm.test(\"Identifies the missing input\",()=>pm.expect(pm.response.json().detail.some(e=>e.loc.includes(\"ReturnQuantity\"))).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Training metrics",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{model_url}}/metrics"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+              "pm.test(\"Recorded population\",()=>pm.expect(pm.response.json().customers).to.eql(4372));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Save local cancellation comparison",
+      "request": {
+        "method": "POST",
+        "url": "{{app_url}}/api/customers/12346/comparisons",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"invoice\": \"C541433\",\n  \"at\": \"2011-01-18T10:17:00\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\",()=>pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reload local comparison history",
+      "request": {
+        "method": "GET",
+        "url": "{{app_url}}/api/customers/12346/comparisons"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\",()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject sale invoice",
+      "request": {
+        "method": "POST",
+        "url": "{{app_url}}/api/customers/12346/comparisons",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"invoice\": \"541431\",\n  \"at\": \"2011-01-18T10:01:00\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\",()=>pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "version": "7fea00f2652a51dd",
+  "features": [
+    "Recency",
+    "Frequency",
+    "Monetary",
+    "UnitReturnRate",
+    "CancellationInvoiceRate",
+    "RapidPairs"
+  ],
+  "customers": 4372,
+  "names": {
+    "0": "8 invoices \u00b7 13% cancellation share \u00b7 10 days since activity",
+    "1": "3 invoices \u00b7 40% cancellation share \u00b7 77 days since activity",
+    "2": "1 invoices \u00b7 0% cancellation share \u00b7 80 days since activity"
+  },
+  "profiles": {
+    "0": {
+      "Recency": 10.0,
+      "Frequency": 8.0,
+      "Monetary": 2474.2799999999997,
+      "UnitReturnRate": 0.0026148677537505957,
+      "CancellationInvoiceRate": 0.1318840579710145,
+      "RapidPairs": 0.0
+    },
+    "1": {
+      "Recency": 77.0,
+      "Frequency": 3.0,
+      "Monetary": 657.8,
+      "UnitReturnRate": 0.017325646729216534,
+      "CancellationInvoiceRate": 0.4,
+      "RapidPairs": 0.0
+    },
+    "2": {
+      "Recency": 80.0,
+      "Frequency": 1.0,
+      "Monetary": 360.01000000000005,
+      "UnitReturnRate": 0.0,
+      "CancellationInvoiceRate": 0.0,
+      "RapidPairs": 0.0
+    }
+  },
+  "sizes": {
+    "2": 2335,
+    "0": 1300,
+    "1": 737
+  },
+  "sweep": [
+    {
+      "k": 3,
+      "smallest": 737,
+      "silhouette": 0.3947479310403631,
+      "DB": 1.1723950875540705,
+      "ARI": 0.978418174582635
+    },
+    {
+      "k": 4,
+      "smallest": 757,
+      "silhouette": 0.3000245754876755,
+      "DB": 1.131660485280417,
+      "ARI": 0.8996310038778343
+    },
+    {
+      "k": 5,
+      "smallest": 129,
+      "silhouette": 0.31560249739352586,
+      "DB": 1.0565038244330605,
+      "ARI": 0.8821437433987731
+    },
+    {
+      "k": 6,
+      "smallest": 125,
+      "silhouette": 0.3155909183221744,
+      "DB": 1.1427274216198613,
+      "ARI": 0.7968694443101538
+    },
+    {
+      "k": 7,
+      "smallest": 126,
+      "silhouette": 0.3044374047191277,
+      "DB": 1.118935704110071,
+      "ARI": 0.7702641827887051
+    },
+    {
+      "k": 8,
+      "smallest": 126,
+      "silhouette": 0.29171653332110875,
+      "DB": 1.0693880163109892,
+      "ARI": 0.8704724625651835
+    }
+  ],
+  "selected": {
+    "k": 3,
+    "smallest": 737,
+    "silhouette": 0.3947479310403631,
+    "DB": 1.1723950875540705,
+    "ARI": 0.978418174582635
+  }
+}

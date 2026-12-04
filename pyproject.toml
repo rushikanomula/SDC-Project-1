@@ -1,0 +1,11 @@
+[tool.black]
+line-length = 100
+extend-exclude = 'demo/archive|\.venv'
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ['demo/archive', '.venv']
+
+[tool.ruff.lint]
+select = ['E', 'F', 'I']
+ignore = ['E501']
