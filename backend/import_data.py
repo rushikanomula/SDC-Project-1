@@ -6,6 +6,10 @@ from datetime import datetime
 from functools import lru_cache
 from itertools import groupby, islice
 
+from model.behaviour import FEATURES
+from model.inference import MODEL_DIR
+
+from .behaviour import explain
 from .db import ROOT, connect, pack
 from .evidence import LINES, build_evidence
 from .migrations import seal_evidence, upgrade
@@ -84,7 +88,7 @@ def import_source(cn, cur):
                           VALUES (%s,%s,%s,%s,%s,%s,'Dataset')""",
         line_rows(),
     )
-    with (DATA / "KMeans_Customer_Segments.csv").open(encoding="utf-8-sig", newline="") as source:
+    with (MODEL_DIR / "behaviour_customers.csv").open(encoding="utf-8-sig", newline="") as source:
         segments = {int(float(r["CustomerID"])): r for r in csv.DictReader(source)}
     if set(customers) != set(segments):
         raise ValueError(
@@ -96,16 +100,20 @@ def import_source(cn, cur):
     read.execute(LINES + " ORDER BY i.customer_id,l.occurred_at,l.line_id")
     snapshots, examples = [], {"High": [], "Medium": [], "Low": []}
     for cid, group in groupby(read, key=lambda line: line["customer_id"]):
-        ev = build_evidence(list(group))
+        lines = list(group)
+        ev = build_evidence(lines)
         s = segments[cid]
+        from_features = {key: float(s[key]) if s[key] else None for key in FEATURES}
+        label = int(s["segment"])
+        ev["behaviour"] = explain(from_features, label)
         snapshots.append(
             (
                 cid,
                 int(s["Recency"]),
                 int(s["Frequency"]),
-                round(float(s["Monetary"]), 4),
-                int(s["ReturnQuantity"]),
-                int(s["Cluster"]),
+                sum(max(0, line["quantity"] * line["unit_price"]) for line in lines),
+                sum(max(0, -line["quantity"]) for line in lines),
+                label,
                 ref,
                 VERSION,
                 pack(ev),

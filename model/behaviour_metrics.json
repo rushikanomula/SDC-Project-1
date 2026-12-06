@@ -1,99 +1,110 @@
 {
-  "version": "7fea00f2652a51dd",
+  "version": "8b635f1fe390be8d",
   "features": [
     "Recency",
     "Frequency",
-    "Monetary",
+    "CancelledValueRate",
     "UnitReturnRate",
     "CancellationInvoiceRate",
     "RapidPairs"
   ],
   "customers": 4372,
   "names": {
-    "0": "8 invoices \u00b7 13% cancellation share \u00b7 10 days since activity",
-    "1": "3 invoices \u00b7 40% cancellation share \u00b7 77 days since activity",
-    "2": "1 invoices \u00b7 0% cancellation share \u00b7 80 days since activity"
+    "0": "4 invoices \u00b7 40% cancellation share \u00b7 72 days since activity",
+    "1": "1 invoice \u00b7 0% cancellation share \u00b7 80 days since activity",
+    "2": "8 invoices \u00b7 13% cancellation share \u00b7 8 days since activity"
   },
   "profiles": {
     "0": {
-      "Recency": 10.0,
-      "Frequency": 8.0,
-      "Monetary": 2474.2799999999997,
-      "UnitReturnRate": 0.0026148677537505957,
-      "CancellationInvoiceRate": 0.1318840579710145,
-      "RapidPairs": 0.0
-    },
-    "1": {
-      "Recency": 77.0,
-      "Frequency": 3.0,
-      "Monetary": 657.8,
-      "UnitReturnRate": 0.017325646729216534,
+      "Recency": 72.0,
+      "Frequency": 4.0,
+      "CancelledValueRate": 0.039045121146307066,
+      "UnitReturnRate": 0.018605053651782624,
       "CancellationInvoiceRate": 0.4,
       "RapidPairs": 0.0
     },
-    "2": {
+    "1": {
       "Recency": 80.0,
       "Frequency": 1.0,
-      "Monetary": 360.01000000000005,
+      "CancelledValueRate": -0.0,
       "UnitReturnRate": 0.0,
       "CancellationInvoiceRate": 0.0,
+      "RapidPairs": 0.0
+    },
+    "2": {
+      "Recency": 8.0,
+      "Frequency": 8.0,
+      "CancelledValueRate": 0.00577980758310755,
+      "UnitReturnRate": 0.0025284450063211127,
+      "CancellationInvoiceRate": 0.12727272727272726,
       "RapidPairs": 0.0
     }
   },
   "sizes": {
-    "2": 2335,
-    "0": 1300,
-    "1": 737
+    "1": 2374,
+    "2": 1209,
+    "0": 789
   },
   "sweep": [
     {
       "k": 3,
-      "smallest": 737,
-      "silhouette": 0.3947479310403631,
-      "DB": 1.1723950875540705,
-      "ARI": 0.978418174582635
+      "smallest": 616,
+      "silhouette": 0.4276378688421898,
+      "DB": 1.1981707528499423,
+      "ARI": 0.9727698200504031
     },
     {
       "k": 4,
-      "smallest": 757,
-      "silhouette": 0.3000245754876755,
-      "DB": 1.131660485280417,
-      "ARI": 0.8996310038778343
+      "smallest": 570,
+      "silhouette": 0.3412551204901821,
+      "DB": 1.1656914695519236,
+      "ARI": 0.7536069606487286
     },
     {
       "k": 5,
-      "smallest": 129,
-      "silhouette": 0.31560249739352586,
-      "DB": 1.0565038244330605,
-      "ARI": 0.8821437433987731
+      "smallest": 113,
+      "silhouette": 0.3626499553847469,
+      "DB": 1.076556526940606,
+      "ARI": 0.9555232642283006
     },
     {
       "k": 6,
-      "smallest": 125,
-      "silhouette": 0.3155909183221744,
-      "DB": 1.1427274216198613,
-      "ARI": 0.7968694443101538
+      "smallest": 94,
+      "silhouette": 0.378786513490897,
+      "DB": 0.9825807085326024,
+      "ARI": 0.9010833196800171
     },
     {
       "k": 7,
-      "smallest": 126,
-      "silhouette": 0.3044374047191277,
-      "DB": 1.118935704110071,
-      "ARI": 0.7702641827887051
+      "smallest": 92,
+      "silhouette": 0.36979928430139003,
+      "DB": 1.0631760440512792,
+      "ARI": 0.8796739727176945
     },
     {
       "k": 8,
-      "smallest": 126,
-      "silhouette": 0.29171653332110875,
-      "DB": 1.0693880163109892,
-      "ARI": 0.8704724625651835
+      "smallest": 92,
+      "silhouette": 0.36674282560542487,
+      "DB": 1.0395870348304557,
+      "ARI": 0.769351285883517
     }
   ],
   "selected": {
     "k": 3,
-    "smallest": 737,
-    "silhouette": 0.3947479310403631,
-    "DB": 1.1723950875540705,
-    "ARI": 0.978418174582635
-  }
+    "smallest": 616,
+    "silhouette": 0.4276378688421898,
+    "DB": 1.1981707528499423,
+    "ARI": 0.9727698200504031
+  },
+  "selection_customers": 3497,
+  "held_out": {
+    "customers": 875,
+    "sizes": [
+      473,
+      163,
+      239
+    ],
+    "silhouette": 0.41707301311856815
+  },
+  "refit_silhouette": 0.4281812281530595
 }

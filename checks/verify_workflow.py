@@ -177,11 +177,12 @@ def verify(base):
     path = cp + "/comparisons"
     event = call(path)["events"][0]
     replay = call(path, "POST", {"invoice": event["invoice_no"], "at": event["occurred_at"]}, 201)
-    for key, frequency, quantity, cluster in [("before", 1, 0, 0), ("after", 2, 74215, 1)]:
+    for key, frequency, quantity, cluster in [("before", 1, 0, 2), ("after", 2, 74215, 0)]:
         assert replay[key]["inputs"] == dict(
             Recency=0, Frequency=frequency, Monetary=77183.6, ReturnQuantity=quantity
         )
-        assert replay[key]["cluster"] == cluster
+        assert replay[key]["cluster"] == replay["behaviour"][key]["label"] == cluster
+        assert replay[key]["model_inputs"]["CancelledValueRate"] == int(key == "after")
     assert replay["evidence"]["sale"]["invoice_no"] == "541431"
     call(path, "POST", {"invoice": "541431", "at": "2011-01-18T10:01:00"}, 422)
     stored = call(path)["items"]
@@ -234,7 +235,7 @@ def verify(base):
         Decimal(str(report["monetary"])),
         report["return_quantity"],
         report["cluster_label"],
-    ) == (325, 2, Decimal("77183.60"), 74215, 1)
+    ) == (325, 2, Decimal("77183.60"), 74215, 0)
     with (
         local_model_service() as model_url,
         patch.dict(os.environ, {"FASTAPI_ML_URL": model_url + "/predict"}),

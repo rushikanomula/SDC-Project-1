@@ -7,7 +7,7 @@ from datetime import date, datetime, time, timedelta
 from fastapi import APIRouter, HTTPException
 
 from .db import all_rows, one, transaction, unpack
-from .model_client import METRICS
+from .model_client import CONTRACT, METRICS, VERSION
 
 router = APIRouter(prefix="/api")
 
@@ -190,16 +190,25 @@ def overview(start: date | None = None, end: date | None = None):
 
 @router.get("/model/status")
 def model_status():
+    import json
     import os
-    from urllib.request import urlopen
+    from urllib.request import Request, urlopen
 
     endpoint = os.getenv("FASTAPI_ML_URL", "").rstrip("/")
     if not endpoint:
         return {"mode": "Local model"}
     try:
-        with urlopen(endpoint.removesuffix("/predict") + "/health", timeout=3) as response:
-            if response.status != 200:
-                raise OSError("unavailable")
+        req = Request(
+            endpoint.removesuffix("/predict") + "/health",
+            headers={"ngrok-skip-browser-warning": "true"},
+        )
+        with urlopen(req, timeout=3) as response:
+            health = json.load(response)
+        if not isinstance(health, dict) or (
+            health.get("contract"),
+            health.get("model_version"),
+        ) != (CONTRACT, VERSION):
+            return {"mode": "Hosted model version incompatible"}
         return {"mode": "Hosted model reachable"}
     except (OSError, ValueError):
         return {

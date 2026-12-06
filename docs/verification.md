@@ -14,7 +14,9 @@ python start.py --check
 
 The development requirements explicitly include `httpx>=0.27,<1` for TestClient. FastAPI is pinned to 0.141.1: a fresh resolution of the former broad range selected 0.165.1, whose telemetry called `get_logger` with positional arguments rejected by its installed OpenTelemetry API. The pin is a downgrade to a working version, not a new framework or dependency upgrade. The final verification used another clean environment installed from the final requirement files, with Python 3.12.16 and scikit-learn 1.9.1.
 
-## Observed output
+## Historical verification for the earlier release
+
+The following output predates the replacement model. Current model results are in [Data and model](data-and-model.md).
 
 ```text
 $ python -m unittest discover -s tests

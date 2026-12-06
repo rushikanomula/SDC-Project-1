@@ -71,6 +71,7 @@ const METRIC_META = {
   Recency: { label: "Days since last order", fmt: (v) => num(Math.round(v)) + " days" },
   Frequency: { label: "Total invoices", fmt: (v) => num(Math.round(v)) },
   Monetary: { label: "Gross sales value", fmt: (v) => money(v) },
+  CancelledValueRate: { label: "Reversed value / purchase value", fmt: (v) => pct(v, 1) },
   UnitReturnRate: { label: "Unit return rate", fmt: (v) => pct(v, 1) },
   CancellationInvoiceRate: { label: "Return invoice share", fmt: (v) => pct(v, 1) },
   RapidPairs: { label: "Rapid return pairs (≤ 60m)", fmt: (v) => num(Math.round(v)) },
@@ -86,7 +87,7 @@ function behaviourPanel(b) {
       return `<tr><th scope="row">${esc(m.label)}</th><td class="num">${esc(customerVal)}</td><td class="num">${esc(pctl)}</td><td class="num">${esc(peerVal)}</td></tr>`;
     })
     .join("");
-  return `<div class="detail-section"><h3>Return &amp; purchase benchmarks</h3><p class="field-help">Descriptive peer context from recorded behavior. These groups do not establish fraud or intent.</p><div class="table-wrap"><table class="benchmark-table"><thead><tr><th>Metric</th><th class="num">Customer</th><th class="num">Percentile</th><th class="num">Peer median</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  return `<div class="detail-section"><h3>Return &amp; purchase benchmarks</h3><p class="field-help">Peer profile median · ${esc(b.name || "Recorded purchase and return activity")}</p><div class="table-wrap"><table class="benchmark-table"><thead><tr><th>Metric</th><th class="num">Customer</th><th class="num">Percentile</th><th class="num">Peer median</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
 function liveBalanceStrip(live, status) {

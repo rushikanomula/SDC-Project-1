@@ -1,35 +1,27 @@
 """Versioned segment explanations and live analyst worklist."""
 
-import json
 from functools import lru_cache
 from itertools import groupby
 
-import numpy as np
 import pandas as pd
 from fastapi import APIRouter, Query
 
 from model.behaviour import FEATURES, profile
+from model.inference import MODEL_DIR, artifacts, distances
 
-from .db import ROOT, all_rows, one, transaction
+from .db import all_rows, one, transaction
 from .evidence import LINES, build_evidence, match_lines
 
 router = APIRouter(prefix="/api")
-directory = ROOT / "model"
 
 
 @lru_cache(maxsize=1)
-def artifacts():
-    weights = json.loads((directory / "behaviour_weights.json").read_text())
-    return (
-        weights,
-        pd.read_csv(directory / "behaviour_customers.csv"),
-        json.loads((directory / "behaviour_metrics.json").read_text()),
-    )
+def training_profiles():
+    return pd.read_csv(MODEL_DIR / "behaviour_customers.csv")
 
 
-def explain(lines, reference):
-    """Project stored lines onto the saved centroids at the supplied reference time."""
-    weights, training, metrics = artifacts()
+def model_features(lines, reference):
+    """Build the same six features used at training time."""
     frame = pd.DataFrame(lines).rename(
         columns={
             "invoice_no": "invoice",
@@ -42,13 +34,15 @@ def explain(lines, reference):
     )
     frame["cancel"] = frame.invoice_type.eq("Cancellation")
     frame["price"] = frame.price.astype(float)
-    features = pd.DataFrame([profile(frame, reference)], columns=FEATURES)
-    raw = features.to_numpy(dtype=float)[0]
-    filled = np.where(np.isnan(raw), weights["impute"], raw)
-    scaled = np.clip((np.log1p(filled) - weights["mean"]) / weights["scale"], -3, 3)
-    distances = np.linalg.norm(weights["centres"] - scaled, axis=1)
-    label = int(np.argmin(distances))
-    values = {key: float(v) if pd.notna(v) else None for key, v in features.iloc[0].items()}
+    return {
+        key: float(value) if pd.notna(value) else None
+        for key, value in zip(FEATURES, profile(frame, reference))
+    }
+
+
+def explain(values, label):
+    _, metrics = artifacts()
+    training = training_profiles()
     ranks = {
         key: round(100 * training[key].dropna().le(v).mean(), 1) if v is not None else None
         for key, v in values.items()
@@ -60,27 +54,27 @@ def explain(lines, reference):
         values=values,
         percentiles=ranks,
         medians=metrics["profiles"][str(label)],
-        distances=sorted(distances.tolist())[:2],
+        distances=sorted(distances(values).tolist())[:2],
     )
 
 
 @router.get("/behaviour-model")
 def metadata():
-    _, training, metrics = artifacts()
+    _, metrics = artifacts()
+    training = training_profiles()
     with transaction() as cur:
         current = one(
             cur,
-            (
-                "SELECT AVG(frequency) AS frequency, AVG(monetary) AS monetary FROM\n        "
-                "(SELECT i.customer_id,COUNT(DISTINCT i.invoice_id) AS "
-                "frequency,SUM(GREATEST(l.quantity*l.unit_price,0)) AS monetary\n        FROM "
-                "invoices i JOIN invoice_lines l USING(invoice_id) GROUP BY i.customer_id) "
-                "profiles"
-            ),
+            """SELECT AVG(frequency) AS frequency, AVG(value_rate) AS value_rate FROM
+               (SELECT i.customer_id,COUNT(DISTINCT i.invoice_id) AS frequency,
+                SUM(GREATEST(-l.quantity*l.unit_price,0)) /
+                    NULLIF(SUM(GREATEST(l.quantity*l.unit_price,0)),0) AS value_rate
+                FROM invoices i JOIN invoice_lines l USING(invoice_id) GROUP BY i.customer_id)
+               profiles""",
         )
     drift = {
-        key: dict(training=float(training[key].mean()), current=float(current[key.lower()] or 0))
-        for key in ("Frequency", "Monetary")
+        key: dict(training=float(training[key].mean()), current=float(current[column] or 0))
+        for key, column in (("Frequency", "frequency"), ("CancelledValueRate", "value_rate"))
     }
     return dict(metrics, drift=drift)
 

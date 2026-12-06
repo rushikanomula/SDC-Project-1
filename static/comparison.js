@@ -19,6 +19,8 @@ function behaviourReplay({ before, after }) {
   const rows = [
     ["Activity summary", summary(before), summary(after)],
     ["Units returned / purchased", rate(before), rate(after)],
+    ["Reversed value / purchase value", ...[before, after].map((p) =>
+      p?.values?.CancelledValueRate == null ? "—" : pct(p.values.CancelledValueRate, 1))],
     ["Return invoice share", invRate(before), invRate(after)],
     ["Total returned value", before ? money(before.cancelled_value) : "—", money(after.cancelled_value)],
     ["Unit-return percentile", pctl(before), pctl(after)],
@@ -39,7 +41,7 @@ function resultTable(result) {
   const when = fmtTime(result.occurred_at);
   const shifted = before && before.cluster !== after.cluster;
 
-  return `${analysisNotice(result)}<p class="callout">${icon("info", 16)}<span>${before ? (shifted ? "The customer’s order and return profile shifted following this cancellation." : "The customer’s order and return profile remained consistent following this cancellation.") : "No earlier invoice history is available for a before-and-after comparison."} Review the transaction evidence below before recording a decision.</span></p>
+  return `${analysisNotice(result)}<p class="callout">${icon("info", 16)}<span>${before ? (shifted ? "The customer’s order and return profile shifted following this cancellation." : "The two histories fell in the same peer group.") : "No earlier invoice history is available for a before-and-after comparison."} Review the transaction evidence below before recording a decision.</span></p>
     <p class="replay-event"><span class="pill cancellation">${esc(result.invoice_no)}</span><span>${esc(when)} · evaluated timestamp for both snapshots</span></p>
     ${result.behaviour ? behaviourReplay(result.behaviour) : ""}
     <div class="replay-head"><h3>${icon("layers", 17)}Order &amp; return totals</h3><span class="pill ${before ? (shifted ? "high" : "low") : "low"}">${before ? (shifted ? "Profile shifted" : "Consistent") : "First recorded event"}</span></div>

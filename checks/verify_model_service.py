@@ -17,7 +17,7 @@ import uvicorn
 from fastapi import HTTPException
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from backend.model_client import predict
+from backend.model_client import local_predict, predict
 from backend.reports import analyze, list_reports
 from model.main import app as supplied_api
 
@@ -43,14 +43,21 @@ def local_model_service():
 
 
 def main():
-    features = {"Recency": 325, "Frequency": 2, "Monetary": 77183.6, "ReturnQuantity": 74215}
+    features = {
+        "Recency": 325,
+        "Frequency": 2,
+        "CancelledValueRate": 1,
+        "UnitReturnRate": 1,
+        "CancellationInvoiceRate": 0.5,
+        "RapidPairs": 1,
+    }
     with (
         local_model_service() as base,
         patch.dict(os.environ, {"FASTAPI_ML_URL": base + "/predict", "MODEL_FALLBACK": "error"}),
     ):
-        assert predict(features)[:2] == (1, "Hosted model")
+        assert predict(features)[:2] == (local_predict(features)[0], "Hosted model")
         with urlopen(base + "/metrics", timeout=10) as response:
-            assert json.load(response)["silhouette_score"] == 0.999188
+            assert json.load(response)["held_out"]["customers"] == 875
         partial = Request(
             base + "/predict",
             data=b'{"Recency":325,"Frequency":2}',
@@ -62,7 +69,7 @@ def main():
             assert err.code == 422
         else:
             raise AssertionError("A partial feature request unexpectedly succeeded.")
-        print("PASS  Supplied FastAPI /predict, /metrics and missing-input validation.")
+        print("PASS  Behaviour FastAPI /predict, /metrics and missing-input validation.")
         before = list_reports(12346)["items"]
         malformed = io.BytesIO(b'{"predicted_cluster":7,"algorithm":"KMeans"}')
         for stub in ({"side_effect": URLError("offline")}, {"return_value": malformed}):

@@ -1,58 +1,39 @@
-"""FastAPI application serving the trained K-Means customer clustering model.
+"""Serve customer behaviour segments with FastAPI."""
 
-Run after training: python -m uvicorn main:app --reload
-"""
-
-import hashlib
-import json
-import os
-from pathlib import Path
-
-import joblib
-import pandas as pd
 from fastapi import FastAPI
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
-BASE_DIR = Path(os.environ.get("MODEL_DIR", Path(__file__).resolve().parent))
-VERSION = hashlib.sha256(
-    b"".join((BASE_DIR / name).read_bytes() for name in ("scaler.joblib", "kmeans_model.joblib"))
-).hexdigest()[:12]
-FEATURES = ["Recency", "Frequency", "Monetary", "ReturnQuantity"]
+from .behaviour import FEATURES
+from .inference import CONTRACT, artifacts, predict_cluster
 
-kmeans = joblib.load(BASE_DIR / "kmeans_model.joblib")
-scaler = joblib.load(BASE_DIR / "scaler.joblib")
-
-if hasattr(scaler, "feature_names_in_") and list(scaler.feature_names_in_) != FEATURES:
-    raise RuntimeError("Scaler features do not match the FastAPI request format")
-if hasattr(kmeans, "n_features_in_") and kmeans.n_features_in_ != len(FEATURES):
-    raise RuntimeError("K-Means model feature count does not match API inputs")
-
+_, METRICS = artifacts()
 app = FastAPI(
-    title="Product Return & Cancellation Pattern Analysis API",
-    description=(
-        "Assign customers to K-Means segments using Recency, Frequency, "
-        "Monetary and ReturnQuantity. This is clustering, not a direct "
-        "return/cancellation prediction or a probability estimate."
-    ),
-    version="1.0.0",
+    title="Reversal Desk Customer Behaviour API",
+    description="Assign an observed customer history to a descriptive K-Means segment.",
+    version="2.0.0",
 )
 
 
 class CustomerInput(BaseModel):
-    Recency: float = Field(ge=0, allow_inf_nan=False, description="Days since latest transaction")
-    Frequency: int = Field(ge=1, description="Number of distinct invoices")
-    Monetary: float = Field(
-        ge=0, allow_inf_nan=False, description="Total positive transaction amount"
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    Recency: float = Field(ge=0, description="Days since latest observed activity")
+    Frequency: int = Field(ge=1, description="Distinct invoices observed")
+    CancelledValueRate: float | None = Field(
+        ge=0,
+        description="Negative line value divided by positive line value, or null without positive value",
     )
-    ReturnQuantity: float = Field(
-        ge=0, allow_inf_nan=False, description="Absolute sum of negative quantities"
+    UnitReturnRate: float | None = Field(
+        ge=0, description="Negative units divided by positive units, or null with no positive units"
     )
+    CancellationInvoiceRate: float = Field(ge=0, le=1, description="Cancellation invoice share")
+    RapidPairs: int = Field(ge=0, description="Same-stock, equal-quantity pairs within one hour")
 
 
 @app.get("/")
 def home():
     return {
-        "message": "K-Means customer segmentation API is running",
+        "message": "Customer behaviour segmentation API is running",
         "documentation": "/docs",
         "health": "/health",
         "prediction": "/predict",
@@ -63,30 +44,27 @@ def home():
 def health():
     return {
         "status": "running",
-        "model_version": VERSION,
+        "model_version": METRICS["version"],
+        "contract": CONTRACT,
         "model": "KMeans",
-        "clusters": int(kmeans.n_clusters),
+        "clusters": METRICS["selected"]["k"],
         "features": FEATURES,
     }
 
 
 @app.post("/predict")
 def predict_customer_cluster(customer: CustomerInput):
-    input_dict = customer.model_dump()
-    data = pd.DataFrame([[input_dict[feature] for feature in FEATURES]], columns=FEATURES)
-    scaled = scaler.transform(data)
-    cluster = int(kmeans.predict(scaled)[0])
+    cluster = predict_cluster(customer.model_dump())
     return {
         "predicted_cluster": cluster,
-        "model_version": VERSION,
+        "segment_name": METRICS["names"][str(cluster)],
+        "model_version": METRICS["version"],
+        "contract": CONTRACT,
         "algorithm": "KMeans",
-        "note": "Cluster membership is not a cancellation probability or classification.",
+        "note": "A descriptive segment for the supplied history.",
     }
 
 
 @app.get("/metrics")
 def get_training_metrics():
-    path = BASE_DIR / "evaluation_metrics.json"
-    if not path.is_file():
-        return {"message": "Metrics not available; run train_model.py first."}
-    return json.loads(path.read_text(encoding="utf-8"))
+    return METRICS

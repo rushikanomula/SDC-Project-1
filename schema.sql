@@ -47,7 +47,6 @@ CREATE TABLE IF NOT EXISTS ml_reports (
     method ENUM('Training baseline','Local model','Hosted model') NOT NULL,
     evidence JSON NOT NULL,
     INDEX ix_report_customer_time (customer_id,saved_at,report_id),
-    CHECK (cluster_label IN (0,1)),
     FOREIGN KEY (customer_id) REFERENCES customers(customer_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

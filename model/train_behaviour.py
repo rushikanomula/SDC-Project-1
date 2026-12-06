@@ -1,19 +1,29 @@
-"""Usage: python model/train_behaviour.py path/to/retail.csv"""
+"""Usage: python -m model.train_behaviour data/"Online Retail.csv.gz" """
 
-import hashlib
 import json
 import sys
 from pathlib import Path
 
-import joblib
 import numpy as np
 import pandas as pd
-from behaviour import FEATURES, profile
 from sklearn.cluster import KMeans
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import adjusted_rand_score, davies_bouldin_score, silhouette_score
+from sklearn.model_selection import train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import FunctionTransformer, StandardScaler
+
+from .behaviour import FEATURES, profile
+from .inference import fingerprint
+
+
+def preprocessing():
+    return make_pipeline(
+        SimpleImputer(strategy="median"),
+        FunctionTransformer(np.log1p),
+        StandardScaler(),
+        FunctionTransformer(np.clip, kw_args={"a_min": -3, "a_max": 3}),
+    )
 
 
 def main(source):
@@ -36,23 +46,19 @@ def main(source):
     reference = df.time.max()
     customers = {int(cid): profile(lines, reference) for cid, lines in df.groupby("CustomerID")}
     x = pd.DataFrame.from_dict(customers, orient="index", columns=FEATURES)
-    prep = make_pipeline(
-        SimpleImputer(strategy="median"),
-        FunctionTransformer(np.log1p),
-        StandardScaler(),
-        FunctionTransformer(np.clip, kw_args={"a_min": -3, "a_max": 3}),
-    )
-    z = prep.fit_transform(x)
+    train, held_out = train_test_split(x, test_size=0.2, random_state=42)
+    prep = preprocessing().fit(train)
+    z = prep.transform(train)
     sweep = []
-    models = {}
     for k in range(3, 9):
         model = KMeans(k, n_init=10, random_state=42).fit(z)
         labels = model.labels_
         scores = []
         for seed in range(10):
-            sample = np.random.default_rng(seed).choice(len(z), len(z), replace=True)
-            other = KMeans(k, n_init=5, random_state=seed).fit(z[sample])
-            scores.append(adjusted_rand_score(labels, other.predict(z)))
+            sample = train.sample(n=len(train), replace=True, random_state=seed)
+            boot_prep = preprocessing().fit(sample)
+            other = KMeans(k, n_init=5, random_state=seed).fit(boot_prep.transform(sample))
+            scores.append(adjusted_rand_score(labels, other.predict(boot_prep.transform(train))))
         sweep.append(
             dict(
                 k=k,
@@ -62,24 +68,48 @@ def main(source):
                 ARI=float(np.mean(scores)),
             )
         )
-        models[k] = model
     eligible = [r for r in sweep if r["smallest"] >= 0.02 * len(z) and r["ARI"] >= 0.8]
     if not eligible:
-        raise RuntimeError(str(sweep))
+        raise RuntimeError(f"No candidate passed the segment size and stability criteria: {sweep}")
     best = max(eligible, key=lambda r: r["silhouette"])
-    model = models[best["k"]]
+    held_z = prep.transform(held_out)
+    held_labels = KMeans(best["k"], n_init=10, random_state=42).fit(z).predict(held_z)
+    held_out_metrics = dict(
+        customers=len(held_out),
+        sizes=np.bincount(held_labels, minlength=best["k"]).tolist(),
+        silhouette=(
+            float(silhouette_score(held_z, held_labels))
+            if 1 < len(np.unique(held_labels)) < len(held_labels)
+            else None
+        ),
+    )
+
+    prep = preprocessing().fit(x)
+    all_z = prep.transform(x)
+    model = KMeans(best["k"], n_init=10, random_state=42).fit(all_z)
     x["segment"] = model.labels_
     x.index.name = "CustomerID"
     x.to_csv(root / "behaviour_customers.csv")
-    profiles = x.groupby("segment")[FEATURES].median().to_dict("index")
+    medians = x.groupby("segment")[FEATURES].median()
+    profiles = medians.astype(object).where(medians.notna(), None).to_dict("index")
     names = {
-        i: f"{p['Frequency']:.0f} invoices · {p['CancellationInvoiceRate']:.0%} cancellation share · {p['Recency']:.0f} days since activity"
+        i: (
+            f"{p['Frequency']:.0f} {'invoice' if p['Frequency'] == 1 else 'invoices'}"
+            f" · {p['CancellationInvoiceRate']:.0%} cancellation share"
+            f" · {p['Recency']:.0f} days since activity"
+        )
         for i, p in profiles.items()
     }
-    out = root / "behaviour.joblib"
-    joblib.dump((prep, model), out)
+    weights = dict(
+        impute=prep[0].statistics_.tolist(),
+        mean=prep[2].mean_.tolist(),
+        scale=prep[2].scale_.tolist(),
+        centres=model.cluster_centers_.tolist(),
+    )
+    raw_weights = json.dumps(weights).encode("utf-8")
+    (root / "behaviour_weights.json").write_bytes(raw_weights)
     metrics = dict(
-        version=hashlib.sha256(out.read_bytes()).hexdigest()[:16],
+        version=fingerprint(raw_weights),
         features=FEATURES,
         customers=len(x),
         names=names,
@@ -87,16 +117,18 @@ def main(source):
         sizes=x.segment.value_counts().to_dict(),
         sweep=sweep,
         selected=best,
+        selection_customers=len(train),
+        held_out=held_out_metrics,
+        refit_silhouette=float(silhouette_score(all_z, model.labels_)),
     )
-    (root / "behaviour_metrics.json").write_text(json.dumps(metrics, indent=2))
-    weights = dict(
-        impute=prep[0].statistics_.tolist(),
-        mean=prep[2].mean_.tolist(),
-        scale=prep[2].scale_.tolist(),
-        centres=model.cluster_centers_.tolist(),
+    (root / "behaviour_metrics.json").write_text(
+        json.dumps(metrics, indent=2, allow_nan=False), encoding="utf-8"
     )
-    (root / "behaviour_weights.json").write_text(json.dumps(weights))
-    print(best, flush=True)
+    print(
+        json.dumps(
+            {key: metrics[key] for key in ("version", "selected", "held_out", "sizes")}, indent=2
+        )
+    )
 
 
 if __name__ == "__main__":

@@ -40,6 +40,8 @@ See [Detailed walkthrough](docs/walkthrough.md) for screen actions, CSV import a
 
 ## Documentation and checks
 
+The current release uses the newly trained six-feature behaviour model. For model numbers and API examples, use the data and model notes below. The existing deck and PDFs describe earlier project versions.
+
 - [Data and model](docs/data-and-model.md): source counts, feature definitions, artifact origins and hosted setup.
 - [Verification](docs/verification.md): install `requirements-dev.txt`, run tests, lint and startup checks.
 - [Demo fallback](docs/DEMO-FALLBACK.md): exact cold-start commands and a ten-step demo.

@@ -1,5 +1,7 @@
 """Upgrade existing desks in place and enforce evidence retention below the HTTP layer."""
 
+import re
+
 DISPOSITION = "ENUM('Benign mistake','Product issue','Abuse escalated') NULL"
 
 
@@ -31,6 +33,16 @@ def upgrade(cur):
             cur.execute(
                 f"CREATE TRIGGER {name} BEFORE INSERT ON {table} FOR EACH ROW SET NEW.analyst_id=@desk_actor_id"
             )
+    cur.execute("""SELECT tc.CONSTRAINT_NAME, cc.CHECK_CLAUSE
+           FROM information_schema.TABLE_CONSTRAINTS tc
+           JOIN information_schema.CHECK_CONSTRAINTS cc
+             USING (CONSTRAINT_SCHEMA, CONSTRAINT_NAME)
+           WHERE tc.TABLE_SCHEMA=DATABASE() AND tc.TABLE_NAME='ml_reports'
+             AND tc.CONSTRAINT_TYPE='CHECK'""")
+    for name, clause in cur.fetchall():
+        if re.sub(r"[`()\s]", "", clause).lower() == "cluster_labelin0,1":
+            identifier = name.replace("`", "``")
+            cur.execute(f"ALTER TABLE ml_reports DROP CHECK `{identifier}`")
     new_lifecycle = ("reviews", "open_since") not in columns
     additions = {
         "reviews": {

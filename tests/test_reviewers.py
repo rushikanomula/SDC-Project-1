@@ -209,12 +209,15 @@ class MigrationCursor:
         )
         self.ddl = []
         self.rows = []
+        self.checks = {}
 
     def execute(self, sql, params=()):
         if "information_schema.columns" in sql:
             self.rows = [(t, c, v) for (t, c), v in self.columns.items()]
         elif "information_schema.triggers" in sql:
             self.rows = [(1,)]
+        elif "information_schema.CHECK_CONSTRAINTS" in sql:
+            self.rows = list(self.checks.items())
         elif "referential_constraints" in sql:
             self.rows = []
         elif "SHOW INDEX" in sql:
@@ -222,6 +225,8 @@ class MigrationCursor:
         elif sql.startswith("ALTER TABLE"):
             self.ddl.append(sql)
             table = sql.split()[2]
+            if " DROP CHECK " in sql:
+                del self.checks[sql.split("`")[1]]
             for field, dtype in re.findall(r"ADD COLUMN (\w+) ([^,]+)", sql):
                 if (table, field) in self.columns:
                     raise AssertionError("Duplicate ADD COLUMN")
@@ -248,3 +253,16 @@ class ReviewerMigrationTests(unittest.TestCase):
             self.assertIn((table, "reviewer_name"), cursor.columns)
             self.assertIn((table, "reviewer_role"), cursor.columns)
         self.assertFalse(any("DROP" in sql for sql in cursor.ddl))
+
+    def test_upgrade_removes_only_the_legacy_cluster_check_once(self):
+        cursor = MigrationCursor()
+        cursor.checks = {
+            "ml_reports_chk_1": "(`cluster_label` in (0,1))",
+            "positive_frequency": "(`frequency` > 0)",
+        }
+        migrations.upgrade(cursor)
+        migrations.upgrade(cursor)
+        self.assertEqual(set(cursor.checks), {"positive_frequency"})
+        self.assertEqual(
+            cursor.ddl.count("ALTER TABLE ml_reports DROP CHECK `ml_reports_chk_1`"), 1
+        )

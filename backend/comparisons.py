@@ -6,7 +6,7 @@ from datetime import datetime
 from fastapi import APIRouter, HTTPException
 from pydantic import Field, field_validator
 
-from .behaviour import explain
+from .behaviour import explain, model_features
 from .customers import Input, customer_or_404
 from .db import all_rows, one, pack, transaction
 from .evidence import build_evidence, customer_lines
@@ -112,29 +112,26 @@ def compare(cid: int, data: NewComparison):
         evidence = build_evidence(lines, selected["line_id"])
         earlier = [line for line in lines if line["occurred_at"] < instant]
 
-        def snapshot(records):
-            if not records:
-                return None
-            details = explain(records, instant)
-            details["cancelled_value"] = float(
-                sum(-r["quantity"] * r["unit_price"] for r in records if r["quantity"] < 0)
-            )
-            return details
-
-        behaviour = {"before": snapshot(earlier), "after": snapshot(lines)}
     result = {
-        "behaviour": behaviour,
+        "behaviour": {"before": None, "after": None},
         "evidence": evidence,
         "invoice_no": invoice,
         "occurred_at": instant.isoformat(),
         "before": None,
         "after": None,
     }
-    for key, features in (("before", before), ("after", after)):
-        if features is not None:
-            cluster, source, version = predict(features)
+    for key, totals, records in (("before", before, earlier), ("after", after, lines)):
+        if totals is not None:
+            inputs = model_features(records, instant)
+            cluster, source, version = predict(inputs)
+            details = explain(inputs, cluster)
+            details["cancelled_value"] = float(
+                sum(-r["quantity"] * r["unit_price"] for r in records if r["quantity"] < 0)
+            )
+            result["behaviour"][key] = details
             result[key] = {
-                "inputs": features,
+                "inputs": totals,
+                "model_inputs": inputs,
                 "cluster": cluster,
                 "source": source,
                 "version": version,

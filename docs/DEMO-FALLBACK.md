@@ -51,7 +51,7 @@ Record in advance: a cold start, the customer 12346 invoice pair, report and com
 
 ## Questions you will be asked
 
-**Why is one cluster only two customers?** The original four-feature K-Means separates two extreme customer histories from the other 4,370. Its 0.999 silhouette reflects that imbalance and cannot establish useful review quality.
+**Why did the historical model have a two-customer cluster?** The original four-feature K-Means separates two extreme customer histories from the other 4,370. Its 0.999 silhouette reflects that imbalance and cannot establish useful review quality.
 
 **How do you know this is fraud?** We do not: the source contains cancellations, without verified fraud labels or proof of intent. A rapid match prioritises cancellations for human review.
 

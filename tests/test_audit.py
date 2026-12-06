@@ -1,15 +1,14 @@
 import io
-import json
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 
-import joblib
 import pandas as pd
 
 from backend.evidence import match_lines
 from backend.uploads import COLUMNS, read_rows
 from model.behaviour import FEATURES
+from model.inference import artifacts, predict_cluster
 
 
 def parse(*dates):
@@ -55,9 +54,11 @@ class AuditTests(unittest.TestCase):
 
     def test_all_exported_assignments(self):
         root = Path(__file__).resolve().parents[1] / "model"
-        prep, model = joblib.load(root / "behaviour.joblib")
         data = pd.read_csv(root / "behaviour_customers.csv")
-        metrics = json.loads((root / "behaviour_metrics.json").read_text())
-        assert (model.predict(prep.transform(data[FEATURES])) == data.segment).all()
+        _, metrics = artifacts()
+        actual = [predict_cluster(row) for row in data[FEATURES].to_dict("records")]
+        assert actual == data.segment.tolist()
+        assert metrics["held_out"]["customers"] == sum(metrics["held_out"]["sizes"])
+        assert all(metrics["held_out"]["sizes"])
         assert min(metrics["sizes"].values()) >= 0.02 * len(data)
         assert metrics["selected"]["ARI"] >= 0.8

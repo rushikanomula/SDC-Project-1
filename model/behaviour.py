@@ -7,7 +7,7 @@ import numpy as np
 FEATURES = [
     "Recency",
     "Frequency",
-    "Monetary",
+    "CancelledValueRate",
     "UnitReturnRate",
     "CancellationInvoiceRate",
     "RapidPairs",
@@ -20,9 +20,9 @@ def profile(lines, reference):
     pairs = 0
     for row in lines.itertuples():
         queue = sales[(str(row.stock).casefold(), abs(row.qty))]
-        if not row.cancel:
+        if not row.cancel and row.qty > 0:
             queue.append(row.time)
-        else:
+        elif row.cancel and row.qty < 0:
             while queue and (row.time - queue[0]).total_seconds() > 3600:
                 queue.popleft()
             if queue:
@@ -31,10 +31,13 @@ def profile(lines, reference):
     purchased = lines.qty.clip(lower=0).sum()
     returned = -lines.qty.clip(upper=0).sum()
     frequency = lines.invoice.nunique()
+    line_values = lines.qty * lines.price
+    purchased_value = line_values.clip(lower=0).sum()
+    reversed_value = -line_values.clip(upper=0).sum()
     return [
         (reference - lines.time.max()).days,
         frequency,
-        (lines.qty * lines.price).clip(lower=0).sum(),
+        reversed_value / purchased_value if purchased_value else np.nan,
         returned / purchased if purchased else np.nan,
         lines.loc[lines.cancel, "invoice"].nunique() / frequency,
         pairs,

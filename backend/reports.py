@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, HTTPException
 
-from .behaviour import explain
+from .behaviour import explain, model_features
 from .customers import customer_or_404
 from .db import all_rows, one, pack, transaction, unpack
 from .evidence import build_evidence, customer_lines
@@ -12,7 +12,7 @@ router = APIRouter(prefix="/api")
 
 
 def compute_features(cur, cid):
-    # train_model.py anchors every customer to the latest valid transaction in the whole population.
+    # The behaviour trainer anchors every customer to the latest valid transaction in the whole population.
     reference = one(cur, "SELECT MAX(occurred_at) AS at FROM invoice_lines")["at"]
     row = one(
         cur,
@@ -63,9 +63,10 @@ def analyze(cid: int):
         reference, features = compute_features(cur, cid)
         lines = customer_lines(cur, cid)
         evidence = build_evidence(lines)
-        evidence["behaviour"] = explain(lines, reference)
+        model_inputs = model_features(lines, reference)
     # Release the read transaction before a network call. Save only after a validated prediction.
-    cluster, method, version = predict(features)
+    cluster, method, version = predict(model_inputs)
+    evidence["behaviour"] = explain(model_inputs, cluster)
     with transaction() as cur:
         customer_or_404(cur, cid, True)
         cur.execute(

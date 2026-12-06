@@ -34,9 +34,8 @@ def check(port):
         "fastapi",
         "uvicorn",
         "mysql.connector",
-        "sklearn",
         "pandas",
-        "joblib",
+        "numpy",
         "multipart",
     ):
         try:

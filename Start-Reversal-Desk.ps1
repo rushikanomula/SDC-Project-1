@@ -34,7 +34,7 @@ if (-not (Test-Path $venvPy)) {
 }
 
 # 2. Dependencies
-& $venvPy -c "import fastapi,uvicorn,mysql.connector,sklearn,pandas,joblib,python_multipart; assert sklearn.__version__ == '1.9.1'" 2>$null
+& $venvPy -c "import fastapi,uvicorn,mysql.connector,numpy,pandas,python_multipart" 2>$null
 if ($LASTEXITCODE -ne 0) {
     Write-Host "  Installing Python packages (first run only, a few minutes)..."
     & $venvPy -m pip install --disable-pip-version-check -r requirements.txt

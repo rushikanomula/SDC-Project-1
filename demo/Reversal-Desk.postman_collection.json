@@ -6,7 +6,7 @@
   "variable": [
     {
       "key": "model_url",
-      "value": "https://product-return.onrender.com"
+      "value": "http://127.0.0.1:8001"
     },
     {
       "key": "app_url",
@@ -28,7 +28,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
-              "pm.test(\"Four features and two clusters\",()=>{const d=pm.response.json();pm.expect(d.clusters).to.eql(2);pm.expect(d.features).to.have.length(4);});"
+              "pm.test(\"Six behaviour features and three clusters\",()=>{const d=pm.response.json();pm.expect(d.clusters).to.eql(3);pm.expect(d.features).to.have.length(6);});"
             ]
           }
         }
@@ -47,7 +47,7 @@
         "url": "{{model_url}}/predict",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"Recency\": 0,\n  \"Frequency\": 1,\n  \"Monetary\": 77183.6,\n  \"ReturnQuantity\": 0\n}"
+          "raw": "{\n  \"Recency\": 0,\n  \"Frequency\": 1,\n  \"CancelledValueRate\": 0,\n  \"UnitReturnRate\": 0,\n  \"CancellationInvoiceRate\": 0.0,\n  \"RapidPairs\": 0\n}"
         }
       },
       "event": [
@@ -57,7 +57,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
-              "pm.test(\"Purchase profile\",()=>pm.expect(pm.response.json().predicted_cluster).to.eql(0));"
+              "pm.test(\"Expected segment\",()=>pm.expect(pm.response.json().predicted_cluster).to.eql(2));"
             ]
           }
         }
@@ -76,7 +76,7 @@
         "url": "{{model_url}}/predict",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"Recency\": 0,\n  \"Frequency\": 2,\n  \"Monetary\": 77183.6,\n  \"ReturnQuantity\": 74215\n}"
+          "raw": "{\n  \"Recency\": 0,\n  \"Frequency\": 2,\n  \"CancelledValueRate\": 1,\n  \"UnitReturnRate\": 1,\n  \"CancellationInvoiceRate\": 0.5,\n  \"RapidPairs\": 1\n}"
         }
       },
       "event": [
@@ -86,14 +86,14 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
-              "pm.test(\"Cancellation profile\",()=>pm.expect(pm.response.json().predicted_cluster).to.eql(1));"
+              "pm.test(\"Expected segment\",()=>pm.expect(pm.response.json().predicted_cluster).to.eql(0));"
             ]
           }
         }
       ]
     },
     {
-      "name": "Missing returned quantity",
+      "name": "Missing unit return rate",
       "request": {
         "method": "POST",
         "header": [
@@ -105,7 +105,7 @@
         "url": "{{model_url}}/predict",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"Recency\": 0,\n  \"Frequency\": 2,\n  \"Monetary\": 77183.6\n}"
+          "raw": "{\n  \"Recency\": 0,\n  \"Frequency\": 2,\n  \"CancelledValueRate\": 1,\n  \"CancellationInvoiceRate\": 0.5,\n  \"RapidPairs\": 1\n}"
         }
       },
       "event": [
@@ -115,7 +115,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 422\",()=>pm.response.to.have.status(422));",
-              "pm.test(\"Identifies the missing input\",()=>pm.expect(pm.response.json().detail.some(e=>e.loc.includes(\"ReturnQuantity\"))).to.be.true);"
+              "pm.test(\"Identifies the missing input\",()=>pm.expect(pm.response.json().detail.some(e=>e.loc.includes(\"UnitReturnRate\"))).to.be.true);"
             ]
           }
         }

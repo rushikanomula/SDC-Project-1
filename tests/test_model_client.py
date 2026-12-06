@@ -9,13 +9,30 @@ from fastapi import HTTPException
 
 from backend import model_client as mc
 
-SAMPLE = {"Recency": 325, "Frequency": 2, "Monetary": 77183.6, "ReturnQuantity": 74215}
+SAMPLE = {
+    "Recency": 325,
+    "Frequency": 2,
+    "CancelledValueRate": 1,
+    "UnitReturnRate": 1,
+    "CancellationInvoiceRate": 0.5,
+    "RapidPairs": 1,
+}
 
 
 class ModelClientTests(unittest.TestCase):
     def remote(self, payload):
         return patch(
-            "backend.model_client.urlopen", return_value=io.BytesIO(json.dumps(payload).encode())
+            "backend.model_client.urlopen",
+            return_value=io.BytesIO(
+                json.dumps(
+                    {
+                        "contract": mc.CONTRACT,
+                        "model_version": mc.VERSION,
+                        "algorithm": "KMeans",
+                        **payload,
+                    }
+                ).encode()
+            ),
         )
 
     def test_host_failure_without_fallback(self):
@@ -56,10 +73,10 @@ class ModelClientTests(unittest.TestCase):
             patch.dict(
                 os.environ, {"FASTAPI_ML_URL": "https://example.invalid", "MODEL_FALLBACK": "none"}
             ),
-            self.remote({"predicted_cluster": 1}),
+            self.remote({"predicted_cluster": 2}),
         ):
             label, method, version = mc.predict(SAMPLE)
-        self.assertEqual((label, method), (1, "Hosted model"))
+        self.assertEqual((label, method), (2, "Hosted model"))
 
     def test_failed_host_local_fallback(self):
         with (
@@ -69,10 +86,21 @@ class ModelClientTests(unittest.TestCase):
             patch("backend.model_client.urlopen", side_effect=URLError("offline")),
         ):
             label, _, version = mc.predict(SAMPLE)
-        self.assertEqual(label, 1)
+        self.assertEqual(label, 0)
         self.assertTrue(version.startswith("Hosted unavailable"))
 
     def test_local_sample(self):
         with patch.dict(os.environ, {"FASTAPI_ML_URL": ""}):
             label, method, _ = mc.predict(SAMPLE)
-        self.assertEqual((label, method), (1, "Local model"))
+        self.assertEqual((label, method), (0, "Local model"))
+
+    def test_incompatible_host_does_not_mix_versions(self):
+        with (
+            patch.dict(
+                os.environ, {"FASTAPI_ML_URL": "https://example.invalid", "MODEL_FALLBACK": "local"}
+            ),
+            self.remote({"predicted_cluster": 0, "model_version": "old"}),
+        ):
+            with self.assertRaises(HTTPException) as caught:
+                mc.predict(SAMPLE)
+        self.assertEqual(caught.exception.status_code, 502)

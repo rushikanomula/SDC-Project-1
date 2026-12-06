@@ -24,22 +24,7 @@ The matching rule requires the **same customer, stock code and absolute quantity
 | Medium | The selected cancellation belongs to a period with at least two distinct cancellation invoices in the preceding 30 days, without a rapid match for that line. |
 | Low | An isolated cancellation or a manually opened review without cancellation evidence. |
 
-The supplied K-Means model uses two clusters and a fitted RobustScaler. Every analysis uses the same definitions and feature order as `model/train_model.py`.
-
-| Feature | Exact definition |
-| --- | --- |
-| `Recency` | Whole elapsed days from the customer’s latest valid transaction to the latest valid transaction timestamp across the stored population. |
-| `Frequency` | Number of distinct invoice numbers for the customer, including cancellations. |
-| `Monetary` | Sum of positive line amounts in sterling. Cancelled amounts do not reduce this model input. The signed sum appears separately as net retained. |
-| `ReturnQuantity` | Absolute sum of negative line quantities in the customer history. |
-
-The original training code drops rows missing the customer ID, timestamp, quantity or unit price before aggregation. In the supplied identified rows those three transaction fields are present. The app requires a valid history and returns a clear 422 response for an empty one. Missing country is allowed.
-
-Training assigned 4,370 customers to cluster 0 (*Main group*) and 2 to cluster 1 (*Small group*). The full-data silhouette score was **0.999188**. In the five held-out folds, two supported a silhouette calculation (0.998208 and 0.998141). The other three had a single predicted cluster. Silhouette measures cluster separation. The supplied data has no fraud outcome labels for evaluating fraud precision or recall.
-
-Cluster membership describes purchasing and cancellation patterns in the training population.
-
-See [Data and model](data-and-model.md) for the local and optional hosted model setup.
+The desk groups observed histories using the fitted six-feature K-Means model. New analyses and replay snapshots share the feature definitions in `model/behaviour.py`. Gross sales and cumulative returned units are retained as report totals. See [Data and model](data-and-model.md) for the six inputs, selection results and hosted API setup.
 
 ## Database relationships
 

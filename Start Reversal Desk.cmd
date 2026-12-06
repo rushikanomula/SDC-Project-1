@@ -5,7 +5,7 @@ if not exist ".venv\Scripts\python.exe" (
   py -m venv .venv
   if errorlevel 1 goto error
 )
-".venv\Scripts\python.exe" -c "import fastapi,uvicorn,mysql.connector,sklearn,pandas,joblib,python_multipart; assert sklearn.__version__ == '1.9.1'" >nul 2>nul
+".venv\Scripts\python.exe" -c "import fastapi,uvicorn,mysql.connector,numpy,pandas,python_multipart" >nul 2>nul
 if errorlevel 1 (
   ".venv\Scripts\python.exe" -m pip install -r requirements.txt
   if errorlevel 1 goto error
